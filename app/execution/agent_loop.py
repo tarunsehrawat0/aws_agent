@@ -10,6 +10,7 @@ from app.execution.result_handler import (
 )
 from app.execution.tool_registry import list_tools
 from app.execution.tool_executor import execute_tool
+from app.reliability.logging_config import logger
 
 client = AsyncOpenAI(api_key=OPENAI_API_KEY)
 
@@ -35,6 +36,8 @@ def get_openai_tools():
 
 async def run_agent_loop(user_task: str) -> dict:
     """Run the model, execute selected tools and observe results."""
+
+    logger.info("Agent execution started")
 
     conversation = [
         {
@@ -71,6 +74,7 @@ async def run_agent_loop(user_task: str) -> dict:
 
             # No more tool calls: return the final answer.
             if not function_calls:
+                logger.info("Agent execution completed")
                 return {
                     "status": "completed",
                     "answer": response.output_text,
@@ -91,6 +95,17 @@ async def run_agent_loop(user_task: str) -> dict:
                     function_call.name,
                     arguments
                 )
+                if result.get("success"):
+                    logger.info(
+                        "Tool executed: %s",
+                        function_call.name
+                    )
+                elif not result.get("approval_required"):
+                    logger.warning(
+                        "Tool execution failed: %s",
+                        function_call.name
+                    )
+
                 processed_result = process_tool_result(
                     function_call.name,
                     result
